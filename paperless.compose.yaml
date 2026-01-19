@@ -1,0 +1,53 @@
+version: "3.8"
+
+services:
+  broker:
+    image: redis:8
+    restart: unless-stopped
+    volumes:
+      - redisdata:/data
+
+  webserver:
+    image: ghcr.io/paperless-ngx/paperless-ngx:latest
+    restart: unless-stopped
+    depends_on:
+      - broker
+      - gotenberg
+      - tika
+    ports:
+      - "8080:8000"  # Host port 8080, container port 8000
+    volumes:
+      - data:/usr/src/paperless/data
+      - media:/usr/src/paperless/media
+      - ./export:/usr/src/paperless/export
+      - ./consume:/usr/src/paperless/consume
+    environment:
+      PAPERLESS_REDIS: redis://broker:6379
+      PAPERLESS_TIKA_ENABLED: "1"
+      PAPERLESS_TIKA_ENDPOINT: http://tika:9998
+      PAPERLESS_TIKA_GOTENBERG_ENDPOINT: http://gotenberg:3000
+      PAPERLESS_OCR_LANGUAGE: "eng"  # English 
+      TZ: Asia/Bahrain
+      DEBUG: "true"
+      ALLOWED_HOSTS: "https://yourdomain,localhost,127.0.0.1,192.168.15.50"  
+      CSRF_TRUSTED_ORIGINS: "https://yourdomain"
+      USE_X_FORWARDED_HOST: "1"
+      PAPERLESS_CSRF_TRUSTED_ORIGINS: "https://yourdomain,http://192.168.15.50:8080"
+
+
+  gotenberg:
+    image: gotenberg/gotenberg:8.25
+    restart: unless-stopped
+    command:
+      - "gotenberg"
+      - "--chromium-disable-javascript=true"
+      - "--chromium-allow-list=file:///tmp/.*"
+
+  tika:
+    image: apache/tika:latest
+    restart: unless-stopped
+
+volumes:
+  data:
+  media:
+  redisdata:
